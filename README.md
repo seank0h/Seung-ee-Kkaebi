@@ -4,8 +4,6 @@ A cross-platform VR and mobile hide-and-seek game based on Korean folklore. One 
 
 [![Seungee and Kkaebi](teaser.png)](https://www.youtube.com/watch?v=LWdWkVZNUkc)
 
-Game website: http://www.seungeenkkaebi.me/
-
 ## Guides
 
 What each player has to do and how to play, with pictures.
