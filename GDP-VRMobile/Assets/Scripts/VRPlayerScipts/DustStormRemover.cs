@@ -12,7 +12,7 @@ public class DustStormRemover : MonoBehaviour
     public int index;
     public bool isTouching = false;
     public bool trigger;
-    private Collider collider;
+    private Collider touched;
 
     void Start(){
         if(dsr && dsr != this)
@@ -30,7 +30,7 @@ public class DustStormRemover : MonoBehaviour
 
     void Update(){
         if(trigger && VRDustParticleEffect.VRdpe.effectOn){
-            touchEvent(collider);
+            touchEvent(touched);
         }
         /*
         // Alpha lerping to visible
@@ -51,7 +51,7 @@ public class DustStormRemover : MonoBehaviour
 
     public void setTrigger(bool status, Collider col){
         trigger = status;
-        collider = col;
+        touched = col;
     }
 
     public void disableTrigger(bool status){

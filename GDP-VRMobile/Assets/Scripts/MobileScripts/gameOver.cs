@@ -1,67 +1,70 @@
-using System.Collections;
-using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.UI;
+using SeungeeKkaebi.Network;
 using StarterAssets;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
+/// <summary>Ends the match on the phone: shows the result, tells the VR player and returns to the home screen.</summary>
 public class gameOver : MonoBehaviour
 {
+    public const float SecondsUntilHome = 15f;
+
+    private const int KkaebiDefeated = 66;
+    private const int KkaebiWon = 99;
+    private const float WinDelay = 3f;
+
     public GameObject panel;
     public GameObject healthbar;
     public GameObject cursebar;
     public GameObject player;
-    public RawImage Kkaebi, Seung_ee;
+    [Tooltip("Shown when Kkaebi, the player of this phone, wins")]
+    public RawImage Kkaebi;
+    [Tooltip("Shown when Seung-ee, the VR player, wins")]
+    public RawImage Seung_ee;
     public Button status;
-    float health, curse;
-    bool first = true;
-    ThirdPersonController playecon;
 
-    // Start is called before the first frame update
-    void Start()
+    private progressLiquid health;
+    private progressLiquid curse;
+    private bool ended;
+
+    private void Start()
     {
-        health = healthbar.GetComponent<progressLiquid>().getLevel();
-        curse = cursebar.GetComponent<progressLiquid>().getLevel();
-        playecon = player.GetComponent<ThirdPersonController>();
-
+        health = healthbar.GetComponent<progressLiquid>();
+        curse = cursebar.GetComponent<progressLiquid>();
     }
 
-    // Update is called once per frame
-    void Update()
+    private void Update()
     {
-        health = healthbar.GetComponent<progressLiquid>().getLevel();
-        curse = cursebar.GetComponent<progressLiquid>().getLevel();
-
-        if (health <= 1)
+        if (ended)
+            return;
+        if (health.getLevel() <= 1)
         {
-            //defeat
-            if (first)
-            {
-                playecon.MoveSpeed = 0;
-                status.gameObject.SetActive(false);
-                mobileClient.cl.setstartNPCMove(66);
-                panel.SetActive(true);
-                Seung_ee.gameObject.SetActive(true);
-                Vibration.Vibrate(3000);
-                first = false;
-            }
+            ended = true;
+            player.GetComponent<ThirdPersonController>().MoveSpeed = 0;
+            ShowResult(Seung_ee, KkaebiDefeated);
         }
-        if (curse >= 103)
+        else if (curse.getLevel() >= 103)
         {
-            //win
-            if (first)
-            {
-                Invoke("Kkaebi_win", 3f);
-            }
+            ended = true;
+            Invoke(nameof(Win), WinDelay);
         }
     }
 
-    void Kkaebi_win()
+    private void Win() => ShowResult(Kkaebi, KkaebiWon);
+
+    private void ShowResult(RawImage picture, int result)
     {
         status.gameObject.SetActive(false);
-        mobileClient.cl.setstartNPCMove(99);
+        mobileClient.cl.setstartNPCMove(result);
         panel.SetActive(true);
-        Kkaebi.gameObject.SetActive(true);
+        picture.gameObject.SetActive(true);
         Vibration.Vibrate(3000);
-        first = false;
+        Invoke(nameof(GoHome), SecondsUntilHome);
+    }
+
+    private void GoHome()
+    {
+        GameNetwork.Instance.Leave();
+        SceneManager.LoadScene("MainMenuMobile");
     }
 }

@@ -1,0 +1,9 @@
+{
+    "name": "SeungeeKkaebi.Network",
+    "rootNamespace": "SeungeeKkaebi.Network",
+    "references": [
+        "Unity.Networking.Transport",
+        "Unity.Collections"
+    ],
+    "autoReferenced": true
+}

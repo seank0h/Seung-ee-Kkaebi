@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using OculusSampleFramework;
 
 public class HandTrackingGrabber : OVRGrabber
 {
@@ -22,7 +21,7 @@ public class HandTrackingGrabber : OVRGrabber
 
     void CheckIndexPinch()
     {
-        float pinchStrength = GetComponent<OVRHand>().GetFingerPinchStrength(OVRHand.HandFinger.Index);
+        float pinchStrength = hand.GetFingerPinchStrength(OVRHand.HandFinger.Index);
         bool isPinching = pinchStrength > pinchThreshold;
 
         if(!m_grabbedObj && isPinching && m_grabCandidates.Count > 0)
@@ -32,7 +31,7 @@ public class HandTrackingGrabber : OVRGrabber
     }
 
     // Enable throwing of the obj
-    protected override void GrabEnd()
+    protected new void GrabEnd()
     {
         if(m_grabbedObj)
         {

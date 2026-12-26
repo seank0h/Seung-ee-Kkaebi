@@ -1,8 +1,8 @@
-using System.Collections;
-using System.Collections.Generic;
+using SeungeeKkaebi.Network;
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
+/// <summary>Ends the match in VR: shows the result the phone reports and returns to the home screen.</summary>
 public class GameStateManager : MonoBehaviour
 {
     public float curseProgress;
@@ -10,42 +10,37 @@ public class GameStateManager : MonoBehaviour
     public bool winLose;
     public bool playing;
     public GameObject BGMManagerEntity;
-    BGM bgmManager;
 
     public GameObject gaugeBall;
-    MeshRenderer gaugeBallRenderer;
 
     public GameObject gameWin;
     public GameObject gameLose;
     public GameObject gameConditionCanvas;
 
-    // Start is called before the first frame update
-    void Start()
+    private void Start() => playing = true;
+
+    private void Update()
     {
-        playing = true;
-        bgmManager = BGMManagerEntity.GetComponent<BGM>();
-        gaugeBallRenderer = gaugeBall.GetComponent<MeshRenderer>();
+        if (!playing)
+            return;
+        if (mobile2vr.mobileToVRCl.GameWin())
+            ShowResult(gameWin);
+        else if (mobile2vr.mobileToVRCl.GameLose())
+            ShowResult(gameLose);
     }
 
-    // Update is called once per frame
-    void Update()
+    private void ShowResult(GameObject picture)
     {
-        
-        if(mobile2vr.mobileToVRCl.GameWin())
-        {
-            gaugeBallRenderer.enabled = false;
-            gameConditionCanvas.SetActive(true);
-            gameWin.SetActive(true);
-        }
-        
-        if(mobile2vr.mobileToVRCl.GameLose())
-        {
+        playing = false;
+        gaugeBall.GetComponent<MeshRenderer>().enabled = false;
+        gameConditionCanvas.SetActive(true);
+        picture.SetActive(true);
+        Invoke(nameof(GoHome), gameOver.SecondsUntilHome);
+    }
 
-            gaugeBallRenderer.enabled = false;
-            gameConditionCanvas.SetActive(true);
-            gameLose.SetActive(true);
-
-        }
-        
+    private void GoHome()
+    {
+        GameNetwork.Instance.Leave();
+        SceneManager.LoadScene("MainMenuVR");
     }
 }

@@ -49,7 +49,7 @@ public class BGM : MonoBehaviour
         bgm.Play();
 
         while(bgm.volume < 1){
-            bgm.volume += startVolume + Time.deltaTime / 2;
+            bgm.volume += Time.deltaTime / 2;
             yield return null;
         }
         startVolume = bgm.volume;
@@ -73,7 +73,7 @@ public class BGM : MonoBehaviour
         bgm.Play();
 
         while(bgm.volume < 1){
-            bgm.volume += startVolume + Time.deltaTime / 2;
+            bgm.volume += Time.deltaTime / 2;
             yield return null;
         }
         startVolume = bgm.volume;
@@ -97,7 +97,7 @@ public class BGM : MonoBehaviour
         bgm.Play();
 
         while(bgm.volume < 1){
-            bgm.volume += startVolume + Time.deltaTime / 2;
+            bgm.volume += Time.deltaTime / 2;
             yield return null;
         }
         startVolume = bgm.volume;
@@ -113,7 +113,7 @@ public class BGM : MonoBehaviour
         Debug.Log("Start Volume : " + startVolume);
 
         while(bgm.volume < 1){
-            bgm.volume += startVolume + Time.deltaTime / 2;
+            bgm.volume += Time.deltaTime / 2;
             yield return null;
         }
         startVolume = bgm.volume;       
@@ -128,7 +128,7 @@ public class BGM : MonoBehaviour
         Debug.Log("Start Volume : " + startVolume);
 
         while(bgm.volume < 1){
-            bgm.volume += startVolume + Time.deltaTime / 2;
+            bgm.volume += Time.deltaTime / 2;
             yield return null;
         }
         startVolume = bgm.volume;

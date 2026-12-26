@@ -24,13 +24,16 @@ public class PlayerAlart : MonoBehaviour
     Raycast rc;
     bool proped;
     bool escaped = false;
-    bool sturnable;
-    GameObject npc;
 
     public AudioClip alertSound, sturnSound;
     private AudioSource NPCaudio;
 
     // Start is called before the first frame update
+    void Awake()
+    {
+        rc = player.GetComponent<Raycast>();
+    }
+
     void Start()
     {
         animatorNPC = animotor.GetComponent<NPCAnimationCallVR>();
@@ -58,10 +61,6 @@ public class PlayerAlart : MonoBehaviour
             index = 4;
         }
 
-        rc = player.GetComponent<Raycast>();
-        proped = rc.proped;
-        sturnable = player.GetComponent<Raycast>().sturnable;
-        npc = player.GetComponent<Raycast>().npc;
 
     }
 
@@ -70,8 +69,6 @@ public class PlayerAlart : MonoBehaviour
     {
         float distance = Vector3.Distance(player.transform.position, transform.position);
         proped = rc.proped;
-        sturnable = player.GetComponent<Raycast>().sturnable;
-        npc = player.GetComponent<Raycast>().npc;
 
         // Debug.Log("player mat : " + mobileClient.cl.getPlayerMat());
 
@@ -86,8 +83,8 @@ public class PlayerAlart : MonoBehaviour
                 npcRenderer.material.color = Color.red;
                 this.gameObject.GetComponent<NavMeshAgent>().speed = 0;
                 this.gameObject.GetComponent<CapsuleCollider>().enabled = false;
-                player.GetComponent<Raycast>().sturnable = false;
-                player.GetComponent<Raycast>().npc = null;
+                rc.sturnable = false;
+                rc.npc = null;
 
                 // Debug.Log("sturn npc cum : " + (index+1));
                 curse_slide.value += 5;
@@ -130,7 +127,7 @@ public class PlayerAlart : MonoBehaviour
                         if (alart_first)
                         {
                             animatorNPC.CallStandAnimation();
-                            mobileClient.cl.setPlayerMat(1);
+                            KkaebiReveal.Show(this);
                             NPCaudio.clip = alertSound;
                             NPCaudio.Play();
                             //Debug.Log("sound");
@@ -159,7 +156,7 @@ public class PlayerAlart : MonoBehaviour
                         npcRenderer.material.color = Color.black;
                         this.gameObject.GetComponent<NavMeshAgent>().speed = speed;
                         //Debug.Log("repatroll npc cum : " + (index + 1));
-                        mobileClient.cl.setPlayerMat(0);
+                        KkaebiReveal.Hide(this);
                         alart_first = true;
                         vr2mobile.vm.alert_end(index);
                     }
@@ -170,8 +167,7 @@ public class PlayerAlart : MonoBehaviour
 
     void turn_back()
     {
-        if (mobileClient.cl.getPlayerMat() == 1)
-            mobileClient.cl.setPlayerMat(0);
+        KkaebiReveal.Hide(this);
     }
 
     private void OnTriggerEnter(Collider other)
@@ -181,13 +177,13 @@ public class PlayerAlart : MonoBehaviour
         {
             if (sturn)
             {
-                player.GetComponent<Raycast>().sturnable = false;
-                player.GetComponent<Raycast>().npc = null;
+                rc.sturnable = false;
+                rc.npc = null;
             }
-            else if (!player.GetComponent<Raycast>().sturnable)
+            else if (!rc.sturnable)
             {
-                player.GetComponent<Raycast>().sturnable = true;
-                player.GetComponent<Raycast>().npc = this.gameObject;
+                rc.sturnable = true;
+                rc.npc = this.gameObject;
             }
         }
 
@@ -199,13 +195,13 @@ public class PlayerAlart : MonoBehaviour
         {
             if (sturn)
             {
-                player.GetComponent<Raycast>().sturnable = false;
-                player.GetComponent<Raycast>().npc = null;
+                rc.sturnable = false;
+                rc.npc = null;
             }
-            if (!player.GetComponent<Raycast>().sturnable)
+            else if (!rc.sturnable)
             {
-                player.GetComponent<Raycast>().sturnable = true;
-                player.GetComponent<Raycast>().npc = this.gameObject;
+                rc.sturnable = true;
+                rc.npc = this.gameObject;
             }
         }
     }
@@ -214,8 +210,8 @@ public class PlayerAlart : MonoBehaviour
     {
         if (other.gameObject.tag == "NPC_sturn")
         {
-            player.GetComponent<Raycast>().sturnable = false;
-            player.GetComponent<Raycast>().npc = null;
+            rc.sturnable = false;
+            rc.npc = null;
         }
     }
 }

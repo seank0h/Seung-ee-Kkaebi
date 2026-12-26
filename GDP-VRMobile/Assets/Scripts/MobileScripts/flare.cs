@@ -1,55 +1,44 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>A flare of the VR player. Kkaebi can be seen inside its light and for a moment after leaving it.</summary>
 public class flare : MonoBehaviour
 {
-    float timer = 10.0f;
+    private const float Lifetime = 10f;
+    private const float RevealAfterLeaving = 5f;
+
     private AudioSource flareAudio;
- 
-    // Start is called before the first frame update
-    void Start()
+    private bool revealing;
+
+    private void Start()
     {
         flareAudio = GetComponent<AudioSource>();
+        Destroy(gameObject, Lifetime);
     }
 
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
-
-    private void FixedUpdate()
-    {
-        timer -= Time.deltaTime;
-        if (timer <= 0)
-        {
-            Destroy(this.gameObject);
-        }
-    }
     private void OnTriggerEnter(Collider other)
     {
-        Debug.Log(other);
-        if (other.gameObject.tag == "Dokkaebi")
-        {
-            Debug.Log("come in");
-            // RayCast_cam.rc.change_blue();
-            mobileClient.cl.setPlayerMat(1);
+        if (!other.CompareTag("Dokkaebi"))
+            return;
+        revealing = true;
+        KkaebiReveal.Show(this);
+        if (flareAudio != null)
             flareAudio.Play();
-        }
-    }
-    private void OnTriggerExit(Collider other)
-    {
-        if (other.gameObject.tag == "Dokkaebi")
-        {
-            Debug.Log("come out");
-            Invoke("color_back", 5f);
-        }
     }
 
-    private void color_back()
+    private void OnTriggerExit(Collider other)
     {
-        // RayCast_cam.rc.change_trans();
-        mobileClient.cl.setPlayerMat(0);
+        if (other.CompareTag("Dokkaebi"))
+            StopRevealing();
+    }
+
+    // A flare that burns out around Kkaebi gets no exit event.
+    private void OnDestroy() => StopRevealing();
+
+    private void StopRevealing()
+    {
+        if (!revealing)
+            return;
+        revealing = false;
+        KkaebiReveal.Hide(this, RevealAfterLeaving);
     }
 }

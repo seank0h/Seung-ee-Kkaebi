@@ -1,291 +1,105 @@
-// https://www.youtube.com/watch?v=lBzwUKQ3tbw
-// https://www.youtube.com/watch?v=TjBIEOFiqoI
-// https://gitlab.com/tnd-public/tndscripts
-
-
-using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.Events;
-using System.Collections;
-using System;
-
-// struct = class without functions
-[System.Serializable]
-public struct Gesture{
-    public string name;
-    public List<Vector3> fingerDatas;
-    public UnityEvent onRecognized;
-}
-
-public class GestureDetector : MonoBehaviour{
-    // How much accurate the recognize should be
-    [Header("Threshold value")]
-    public float threshold = 0.05f;
-
-    // Add the component that refer to the skeleton hand ("OVRCustomHandPrefab_R" or "OVRCustomHandPrefab_L")
-    [Header("Hand Skeleton")]
-    public OVRSkeleton skeleton;
-
-    // List that will be populated after we save some gestures
-    [Header("List of Gestures")]
-    public List<Gesture> gestures;
-
-    // List of bones took from the OVRSkeleton
-    private List<OVRBone> fingerbones = null;
-
-    // Boolean for the debugMode duh!
-    [Header("DebugMode")]
-    public bool debugMode = true;
-
-    // Other boolean to check if are working correctly
-    private bool hasStarted = false;
-    private bool hasRecognize = false;
-    private bool done = false;
-
-    // Add an event if you want to make happen when a gesture is not identified
-    [Header("Not Recognized Event")]
-    public UnityEvent notRecognize;
-
-    void Start(){
-        // When the Oculus hand had his time to initialize hand, with a simple coroutine i start a delay of
-        // a function to initialize the script
-        StartCoroutine(DelayRoutine(2.5f, Initialize));
-    }
-
-    // Coroutine used for delay some function
-    public IEnumerator DelayRoutine(float delay, Action actionToDo){
-        yield return new WaitForSeconds(delay);
-        actionToDo.Invoke();
-    }
-
-    public void Initialize(){
-        // Check the function for know what it does
-        SetSkeleton();
-
-        // After initialize the skeleton set a boolean to true to confirm the initialization
-        hasStarted = true;
-    }
-    public void SetSkeleton(){
-        // Populate the private list of fingerbones from the current hand we put in the skeleton
-        fingerbones = new List<OVRBone>(skeleton.Bones);
-    }
-
-    void Update(){
-        // if in debug mode and we press Space, we will save a gesture
-        if (debugMode && Input.GetKeyDown(KeyCode.Space)){
-            // Call the function for save the gesture
-            Save();
-        }
-
-        //if the initialization was successful
-        if (hasStarted.Equals(true) && skeleton.IsInitialized){
-            // start to Recognize every gesture we make
-            Gesture currentGesture = Recognize();
-
-            // we will associate the recognize to a boolean to see if the Gesture
-            // we are going to make is one of the gesture we already saved
-            hasRecognize = !currentGesture.Equals(new Gesture());
-
-            // and if the gesture is recognized
-            if (hasRecognize) {
-                // we change another boolean to avoid a loop of event
-                done = true;
-
-                // after that i will invoke what put in the Event if is present
-                currentGesture.onRecognized?.Invoke();
-
-                Debug.Log("New Gesture Found : " + currentGesture.name);
-            }
-            // if the gesture we done is no more recognized
-            else{
-                // and we just activated the boolean from earlier
-                if (done){
-                    Debug.Log("Not Recognized");
-                    // we set to false the boolean again, so this will not loop
-                    done = false;
-
-                    // and finally we will invoke an event when we end to make the previous gesture
-                    notRecognize?.Invoke();
-                }
-            }
-        }
-    }
-
-    void Save(){
-        // We create a new Gesture struct
-        Gesture g = new Gesture();
-
-        // givin to it a default name
-        g.name = "New Gesture";
-
-        // we create also a new list of Vector 3
-        List<Vector3> data = new List<Vector3>();
-
-        // with a foreach we go through every bone we set at the start
-        // in the list of fingerbones
-        foreach (var bone in fingerbones){
-            // and we will going to populate the list of Vector3 we done before with all the trasform found in the fingerbones
-            // the fingers positions are in base at the hand Root
-            data.Add(skeleton.transform.InverseTransformPoint(bone.Transform.position));
-        }
-
-        // after the foreach we are going to associate the list of Vector3 to the one we create from the struct "g"
-        g.fingerDatas = data;
-
-        // and in the end we will going to add this new gesture in our list of gestures
-        gestures.Add(g);
-    }
-
-    Gesture Recognize(){
-        // in the Update if we initialized correctly, we create a new Gesture
-        Gesture currentGesture = new Gesture();
-
-        // we set a new float of a positive infinity
-        float currentMin = Mathf.Infinity;
-
-        // we start a foreach loop inside our list of gesture
-        foreach (var gesture in gestures){
-            // initialize a new float about the distance
-            float sumDistance = 0;
-
-            // and a new bool to check if discart a gesture or not
-            bool isDiscarded = false;
-
-            // then with a for loop we check inside the list of bones we initalized at the start with "SetSkeleton"
-            for (int i = 0; i < fingerbones.Count; i++){
-                // then we create a Vector3 that is exactly the transform from global position to local position of the current hand
-                // we are making the gesture
-                Vector3 currentData = skeleton.transform.InverseTransformPoint(fingerbones[i].Transform.position);
-
-                // with a new float we calculate the distance between the current gesture we are making with all the gesture we saved
-                float distance = Vector3.Distance(currentData, gesture.fingerDatas[i]);
-
-                // if the distance is bigger respect the threshold
-                if (distance > threshold){
-                    // then we discart it because or is another gesture or we made bad the gesture we wanted to do
-                    isDiscarded = true;
-                    break;
-                }
-
-                // if the distance is correct we will add it to the first float we have created
-                sumDistance += distance;
-            }
-
-            // if the gesture we made is not discarted and the distance of the gesture i minor then then Mathf.inifinty
-            if (!isDiscarded && sumDistance < currentMin){
-                // then we set current min to the distance we have
-                currentMin = sumDistance;
-
-                // and we associate the correct gesture we have just done to the variable we created
-                currentGesture = gesture;
-            }
-        }
-
-        // so in the end we can return from the function the exact gesture we want to do
-        return currentGesture;
-    }
-}
-
-
-/*
-// **************************** ONLY for Gestrue Saving **************************** 
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
-// sturct = class without function
 [System.Serializable]
 public struct Gesture
 {
     public string name;
+    /// <summary>Bone positions relative to the hand root, in OVR hand skeleton order.</summary>
     public List<Vector3> fingerDatas;
     public UnityEvent onRecognized;
 }
 
+/// <summary>Compares the tracked hand with recorded poses and fires the event of the closest match.</summary>
 public class GestureDetector : MonoBehaviour
 {
-    public float threshold = 0.1f;
+    [Header("Largest distance of a bone from the recorded pose, in metres")]
+    public float threshold = 0.05f;
+
+    [Header("Hand Skeleton")]
     public OVRSkeleton skeleton;
+
+    [Header("List of Gestures")]
     public List<Gesture> gestures;
-    private List<Gesture> fingerbones = null;
+
+    [Header("Press Space in play mode to record the current hand pose")]
     public bool debugMode = true;
-    private List<OVRBone> fingerBones;
-    private Gesture previousGesture;
 
-    // Start is called before the first frame update
-    void Start()
-    {
-        //fingerBones = new List<OVRBone>(skeleton.Bones);
-        previousGesture = new Gesture();
-    }
+    [Header("Not Recognized Event")]
+    public UnityEvent notRecognize;
 
-    // Update is called once per frame
-    void Update()
+    private Vector3[] pose = new Vector3[0];
+    private int current = -1;
+
+    private void Update()
     {
-        if(debugMode && Input.GetKeyDown(KeyCode.Space))
+        // While a controller is held, or tracking is lost, the bones keep their last pose and must not fire.
+        int match = -1;
+        if (skeleton.IsInitialized && skeleton.IsDataValid)
         {
-            fingerBones = new List<OVRBone>(skeleton.Bones);
-            Save();
+            ReadPose();
+            if (debugMode && Input.GetKeyDown(KeyCode.Space))
+                Record();
+            match = FindMatch();
         }
 
-        Gesture currentGesture = Recognize();
-        bool hasRecognized = !currentGesture.Equals(new Gesture());
-        // check if new geusture
-        if(hasRecognized && !currentGesture.Equals(previousGesture))
+        if (match >= 0)
         {
-            // New Gesture!!
-            Debug.Log("New Gesture Found : " + currentGesture.name);
-            previousGesture = currentGesture;
-            currentGesture.onRecognized.Invoke();
+            if (match != current)
+                Debug.Log("Gesture: " + gestures[match].name);
+            // Fires every frame while the pose is held. The actions have their own cooldowns.
+            gestures[match].onRecognized?.Invoke();
         }
+        else if (current >= 0)
+        {
+            notRecognize?.Invoke();
+        }
+        current = match;
     }
 
-    void Save()
+    private void ReadPose()
     {
-        Gesture g = new Gesture();
-        g.name = "New Gesture";
-        List<Vector3> data = new List<Vector3>();
-        foreach (var bone in fingerBones)
-        {
-            //finger position relative to root
-            data.Add(skeleton.transform.InverseTransformPoint(bone.Transform.position));
-        }
-
-        g.fingerDatas = data;
-        gestures.Add(g);
+        IList<OVRBone> bones = skeleton.Bones;
+        if (pose.Length != bones.Count)
+            pose = new Vector3[bones.Count];
+        Transform root = skeleton.transform;
+        for (int i = 0; i < pose.Length; i++)
+            pose[i] = root.InverseTransformPoint(bones[i].Transform.position);
     }
 
-    Gesture Recognize()
+    private int FindMatch()
     {
-        Gesture currentgesture = new Gesture();
-        float currentMin = Mathf.Infinity;
-
-        foreach (var gesture in gestures)
+        int best = -1;
+        float bestDistance = float.PositiveInfinity;
+        for (int i = 0; i < gestures.Count; i++)
         {
-            float sumDistance = 0;
-            bool isDiscarded = false;
-            for (int i = 0; i < fingerBones.Count; i++)
+            float distance = DistanceTo(gestures[i].fingerDatas);
+            if (distance < bestDistance)
             {
-                Vector3 currentData = skeleton.transform.InverseTransformPoint(fingerBones[i].Transform.position);
-                float distance = Vector3.Distance(currentData, gesture.fingerDatas[i]);
-                if(distance > threshold)
-                {
-                    isDiscarded = true;
-                    break;
-                }
-
-                sumDistance += distance;
-            }
-
-            if(!isDiscarded && sumDistance < currentMin)
-            {
-                currentMin = sumDistance;
-                currentgesture = gesture;
+                bestDistance = distance;
+                best = i;
             }
         }
-
-        return currentgesture;
+        return best;
     }
+
+    /// <summary>Sum of the bone distances, or infinity when any bone is further away than the threshold.</summary>
+    private float DistanceTo(List<Vector3> recorded)
+    {
+        if (pose.Length == 0 || recorded.Count != pose.Length)
+            return float.PositiveInfinity;
+        float sum = 0;
+        for (int i = 0; i < pose.Length; i++)
+        {
+            float distance = Vector3.Distance(pose[i], recorded[i]);
+            if (distance > threshold)
+                return float.PositiveInfinity;
+            sum += distance;
+        }
+        return sum;
+    }
+
+    private void Record() =>
+        gestures.Add(new Gesture { name = "New Gesture", fingerDatas = new List<Vector3>(pose), onRecognized = new UnityEvent() });
 }
-*/

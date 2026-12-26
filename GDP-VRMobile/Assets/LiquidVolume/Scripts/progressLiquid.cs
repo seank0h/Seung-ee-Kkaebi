@@ -1,104 +1,57 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class progressLiquid : MonoBehaviour{
-    // public GameObject[] flask = new GameObject[4];
-
-    public Texture[] sprites = new Texture[5];
+/// <summary>
+/// A gauge of flames that share a level from 0 to 100. Each flame drains from the top and leaves its grey outline.
+/// </summary>
+public class progressLiquid : MonoBehaviour
+{
+    public Texture full;
+    public Texture empty;
+    [Tooltip("In the order in which they fill up")]
     public RawImage[] objs = new RawImage[4];
 
-    [SerializeField]
     [Range(0, 100)]
     public float startVal;
 
-    private float level;   // % 비율로
-    private float prevLevel = -1;
+    private RawImage[] fills;
+    private float level;
+    private float shownLevel = -1f;
 
-    // Start is called before the first frame update
-    void Start(){
+    private void Awake()
+    {
         level = startVal;
-    }
-
-    // Update is called once per frame
-    void Update(){
-        if(prevLevel != level){
-            Debug.Log(level);
-            prevLevel = level;
-            updateGauge(level);
-        }
-    }
-
-    public void updateGauge(float level)
-    {
-        int fulls = (int)level/25;
-        int detail = (int)level % 25;
-        for (int i=0;i<fulls;i++)
+        fills = new RawImage[objs.Length];
+        for (int i = 0; i < objs.Length; i++)
         {
-            objs[i].texture = sprites[0];
+            objs[i].texture = empty;
+            var fill = new GameObject("Fill", typeof(RectTransform)).AddComponent<RawImage>();
+            fill.texture = full;
+            fill.raycastTarget = false;
+            fill.rectTransform.SetParent(objs[i].transform, false);
+            fill.rectTransform.anchorMin = Vector2.zero;
+            fill.rectTransform.sizeDelta = Vector2.zero;
+            fill.rectTransform.anchoredPosition = Vector2.zero;
+            fills[i] = fill;
         }
+    }
 
-        for (int i=3;i>=fulls+1;i--)
+    private void Update()
+    {
+        if (shownLevel == level)
+            return;
+        shownLevel = level;
+        float share = 100f / fills.Length;
+        for (int i = 0; i < fills.Length; i++)
         {
-            objs[i].texture = sprites[4];
+            float amount = Mathf.Clamp01((level - i * share) / share);
+            fills[i].uvRect = new Rect(0f, 0f, 1f, amount);
+            fills[i].rectTransform.anchorMax = new Vector2(1f, amount);
         }
-        if (fulls != 4)
-        {
-            if (detail == 0)
-                objs[fulls].texture = sprites[4];
-            else if (detail == 25)
-                objs[fulls].texture = sprites[0];
-            else if (detail > 0 && detail <= 8)
-                objs[fulls].texture = sprites[3];
-            else if (detail > 8 && detail <= 17)
-                objs[fulls].texture = sprites[2];
-            else
-                objs[fulls].texture = sprites[1];
-        }
-        
     }
 
-    /*public void updateLiauid(float liqLevel){
-        float totalLevel = liqLevel * 4;
-        float max = (int)totalLevel / 100;
-        float rest = totalLevel % 100;
-
-       // Debug.Log(max + " // " + rest);
-
-        for (int i = 0; i < flask.Length; i++){
-            if(max > i){
-                //Debug.Log(i + "is Max");
-                flask[i].GetComponent<LiquidVolumeFX.LiquidVolume>()._level = 1;
-                flask[i].GetComponent<LiquidVolumeFX.LiquidVolume>().UpdateMaterialProperties();
-            }else if(max == i){
-                //Debug.Log(i + "is rest " + (float)rest/100);
-                flask[i].GetComponent<LiquidVolumeFX.LiquidVolume>()._level = (float)rest/100;
-                flask[i].GetComponent<LiquidVolumeFX.LiquidVolume>().UpdateMaterialProperties();
-            }else{
-               // Debug.Log(i + "is" + 0);
-                flask[i].GetComponent<LiquidVolumeFX.LiquidVolume>()._level = 0;
-                flask[i].GetComponent<LiquidVolumeFX.LiquidVolume>().UpdateMaterialProperties();
-            }
-        }
-    }*/
-
-    public void setLevel(int level){
-        this.level = level;
-    }
-
-    public void increaseLevel(int level)
-    {
-        this.level += level;
-    }
-
-    public void decreaseLevel(int level)
-    {
-        this.level -= level;
-    }
-
-    public float getLevel()
-    {
-        return level;
-    }
+    public void setLevel(int value) => level = value;
+    public void increaseLevel(int amount) => level += amount;
+    public void decreaseLevel(int amount) => level -= amount;
+    public float getLevel() => level;
 }

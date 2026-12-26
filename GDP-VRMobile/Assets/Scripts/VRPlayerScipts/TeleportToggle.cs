@@ -36,6 +36,10 @@ public class TeleportToggle : MonoBehaviour
 
     public void ButtonTeleport(bool direction)
     {
+        // A second teleport during the fade would run two fades and send the wrong position.
+        if (teleportLock)
+            return;
+
 		trigger_L.GetComponent<SphereCollider>().isTrigger = false;
         trigger_R.GetComponent<SphereCollider>().isTrigger = false;
 

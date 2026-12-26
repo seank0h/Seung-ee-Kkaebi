@@ -1,0 +1,14 @@
+{
+    "name": "SeungeeKkaebi.Network.Tests",
+    "rootNamespace": "SeungeeKkaebi.Network.Tests",
+    "references": [
+        "SeungeeKkaebi.Network",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "overrideReferences": true,
+    "precompiledReferences": [ "nunit.framework.dll" ],
+    "autoReferenced": false,
+    "defineConstraints": [ "UNITY_INCLUDE_TESTS" ]
+}

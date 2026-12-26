@@ -1,34 +1,27 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using OculusSampleFramework;
 
+/// <summary>Turns the index fingertip physics capsule of a tracked hand into a trigger.</summary>
 public class FingerTipPokeInteraction : MonoBehaviour
 {
-    public bool isRightHanded = true;
+    [SerializeField] private OVRSkeleton handSkeleton;
 
-    // Start is called before the first frame update
-    void Start()
+    private IEnumerator Start()
     {
-        StartCoroutine(AttachTriggerLogic());
-    }
+        if (handSkeleton == null)
+            handSkeleton = GetComponentInParent<OVRSkeleton>();
+        if (handSkeleton == null)
+            yield break;
 
-    private IEnumerator AttachTriggerLogic()
-    {
-        while(!HandsManager.Instance || !HandsManager.Instance.IsInitialized())
-        {
+        while (!handSkeleton.IsInitialized)
             yield return null;
-        }
 
-        OVRSkeleton handSkeleton = isRightHanded ? HandsManager.Instance.RightHandSkeleton : HandsManager.Instance.LeftHandSkeleton;
-        OVRSkeleton.BoneId bone = OVRSkeleton.BoneId.Hand_Index3;
-            
-        List<OVRBoneCapsule> boneCapsules = HandsManager.GetCapsulesPerBone(handSkeleton, bone);
-
-        foreach (var ovrCapsuleInfo in boneCapsules)
+        foreach (var capsule in handSkeleton.Capsules)
         {
-            ovrCapsuleInfo.CapsuleCollider.gameObject.AddComponent<BoneTriggerLogic>();
-            ovrCapsuleInfo.CapsuleCollider.isTrigger = true;
-       }
+            if (capsule.BoneIndex != (short)OVRSkeleton.BoneId.Hand_Index3)
+                continue;
+            capsule.CapsuleCollider.gameObject.AddComponent<BoneTriggerLogic>();
+            capsule.CapsuleCollider.isTrigger = true;
+        }
     }
 }

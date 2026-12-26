@@ -7,14 +7,14 @@ public class Bullet : MonoBehaviour
     public float speed = 100f;
     public float fireRate = 1f;
     public float timeBeforeDestroyed = 5f;
-    private Rigidbody rb = null;
+    private bool hit;
     public GameObject visualEffectToSpawn;
     public GameObject hitEffectToSpawn;
 
     void Start()
     {
         //vrClient.cl.setIsFlare(0);
-        //Destroy(gameObject, timeBeforeDestroyed);
+        Invoke("Expire", timeBeforeDestroyed);
     }
 
 
@@ -27,7 +27,9 @@ public class Bullet : MonoBehaviour
             Destroy(gameObject);
         }
         */
-        if(co.gameObject.tag == "Dokkaebi"){
+        if(!hit && co.gameObject.tag == "Dokkaebi"){
+            hit = true;
+            CancelInvoke("Expire");
             speed = 0f;
             vrClient.cl.setBulletCollision(1);
             Instantiate(hitEffectToSpawn, co.transform.position, Quaternion.identity);
@@ -37,6 +39,11 @@ public class Bullet : MonoBehaviour
            
         }
     }
+    void Expire()
+    {
+        Destroy(gameObject);
+    }
+
     void ServerMessage()
     {
         vrClient.cl.setBulletCollision(0);

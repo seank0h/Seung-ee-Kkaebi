@@ -48,6 +48,29 @@ public class VRDustParticleEffect : MonoBehaviour
 
         stormAudio = GameObject.Find("Manager").GetComponent<AudioSource>();
         startVolume = stormAudio.volume;
+
+        PrepareStorm();
+    }
+
+    // Draws the storm once where nobody sees it, so that its shaders are ready before the first real storm.
+    private void PrepareStorm()
+    {
+        var view = new GameObject("StormPreparation").AddComponent<Camera>();
+        view.CopyFrom(Camera.main);
+        view.stereoTargetEye = StereoTargetEyeMask.None;
+        view.depthTextureMode = DepthTextureMode.Depth;
+        view.transform.position = dustEffect.transform.position - Vector3.forward * 30f + Vector3.up * 5f;
+        view.transform.LookAt(dustEffect.transform);
+        RenderTexture picture = RenderTexture.GetTemporary(256, 256, 24);
+        view.targetTexture = picture;
+
+        dustEffect.Simulate(3f, true, true);
+        view.Render();
+        dustEffect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        view.targetTexture = null;
+        RenderTexture.ReleaseTemporary(picture);
+        Destroy(view.gameObject);
     }
 
     void Update()
@@ -55,7 +78,6 @@ public class VRDustParticleEffect : MonoBehaviour
         
         if(mobile2vr.mobileToVRCl.DustStormInteraction() && mobile2vr.mobileToVRCl.dustStormState == true)
         {
-            Debug.Log("Is this being called");
             if (effectOn == false)
             {
                 Debug.Log("Starting Dust Storm");
