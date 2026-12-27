@@ -52,3 +52,14 @@ GDP-VRMobile/Logs/shadercompiler-UnityShaderCompiler.exe0.log
 GDP-VRMobile/Logs/shadercompiler-AssetImportWorker0.log
 GDP-VRMobile/Logs/AssetImportWorker0.log
 GDP-VRMobile/Logs/AssetImportWorker0-prev.log
+
+# Made on each computer
+GDP-VRMobile/.utmp/
+GDP-VRMobile/Logs/
+GDP-VRMobile/UserSettings/
+*.slnx
+# Holds a local access token
+GDP-VRMobile/Assets/Resources/DevAgentSettings.asset*
+
+# Design drafts
+/About_*/

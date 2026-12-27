@@ -1,256 +1,119 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>Turns the state received from the mobile player into events of the VR scene.</summary>
 public class mobile2vr : MonoBehaviour
 {
+    private const int KkaebiDefeated = 66;
+    private const int KkaebiWon = 99;
+
     public static mobile2vr mobileToVRCl;
+
     public int life, startNPC, prop;
-    string[] curse = new string[2];
-    string[] npcmat = new string[2];
-    char[] c_detail = new char[4];
-    char[] n_detail = new char[5];
-    int[] dustStorm = new int[2];
-    int[] playermat = new int[2];
-    public int npcStunState=-1;
-    public bool firstStart = false;
     public List<GameObject> NPCList;
-    public bool dustStormState = false;
-    public bool changePlayerMat = false;
-    public bool gameOver;
+    public bool dustStormState;
+    public bool changePlayerMat;
     public bool gameWin;
     public bool gameLose;
-    bool firstStunOne=false;
-    bool firstStunTwo = false;
-    bool firstStunThree = false;
-    bool firstStunFour = false;
-    bool firstStunFive = false;
-    // Start is called before the first frame update
+
+    private NPCStunHandler[] stunHandlers;
+    private NPCAlertHandler[] alertHandlers;
+    private bool[] stunned;
+    private string npcMaterial;
+    private int dustStorm;
+    private int playerMaterial;
+
     private void Awake()
     {
         if (mobileToVRCl && mobileToVRCl != this)
+        {
             Destroy(this);
-        else
-            mobileToVRCl = this;
+            return;
+        }
+        mobileToVRCl = this;
 
-        gameOver = false;
-    }
-    void Start()
-    {
-        dustStorm[0] = vrClient.cl.getDustStrom();
-        dustStorm[1] = vrClient.cl.getDustStrom();
-        life = vrClient.cl.getLife();
-        startNPC = vrClient.cl.getstartNPCMove();
-        playermat[0] = vrClient.cl.getPlayerMat();
-        playermat[1] = vrClient.cl.getPlayerMat();
-        prop = vrClient.cl.getProp();
-        curse[0] = vrClient.cl.getCurse();
-        curse[1] = vrClient.cl.getCurse();
-        npcmat[0] = vrClient.cl.getNPCMat();
-        npcmat[1] = vrClient.cl.getNPCMat();
-        c_detail = curse[0].ToCharArray();
-        n_detail = npcmat[0].ToCharArray();
-
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        dustStorm[1] = dustStorm[0];
-        dustStorm[0] = vrClient.cl.getDustStrom();
-        // dustStorm[1] = vrClient.cl.getDustStrom();
-        life = vrClient.cl.getLife();
-        startNPC = vrClient.cl.getstartNPCMove();
-        playermat[1] = playermat[0];
-        playermat[0] = vrClient.cl.getPlayerMat();
-        prop = vrClient.cl.getProp();
-        //duststorm = vrClient.cl.getDustStrom();
-        curse[1] = curse[0];
-        curse[0] = vrClient.cl.getCurse();
-        c_detail = curse[0].ToCharArray();
-        npcmat[1] = npcmat[0];
-        npcmat[0] = vrClient.cl.getNPCMat();
-        n_detail = npcmat[0].ToCharArray();
-        
-        if(startNPC==66)
+        int count = NPCList.Count;
+        stunned = new bool[count];
+        stunHandlers = new NPCStunHandler[count];
+        alertHandlers = new NPCAlertHandler[count];
+        for (int i = 0; i < count; i++)
         {
+            stunHandlers[i] = NPCList[i].GetComponent<NPCStunHandler>();
+            alertHandlers[i] = NPCList[i].GetComponent<NPCAlertHandler>();
+        }
+    }
+
+    private void Start()
+    {
+        dustStorm = vrClient.cl.getDustStrom();
+        playerMaterial = vrClient.cl.getPlayerMat();
+        npcMaterial = vrClient.cl.getNPCMat();
+    }
+
+    private void Update()
+    {
+        life = vrClient.cl.getLife();
+        prop = vrClient.cl.getProp();
+        startNPC = vrClient.cl.getstartNPCMove();
+        if (startNPC == KkaebiDefeated)
             gameWin = true;
-        }
-        if(startNPC==99)
-        {
+        if (startNPC == KkaebiWon)
             gameLose = true;
-        }
 
-        if (playermat[1] != playermat[0])
+        UpdatePlayerMaterial();
+        UpdateDustStorm();
+        UpdateNpcs();
+    }
+
+    private void UpdatePlayerMaterial()
+    {
+        int next = vrClient.cl.getPlayerMat();
+        if (next == playerMaterial)
+            return;
+        playerMaterial = next;
+        changePlayerMat = next != 0;
+    }
+
+    private void UpdateDustStorm()
+    {
+        int next = vrClient.cl.getDustStrom();
+        if (next == dustStorm)
+            return;
+        dustStorm = next;
+        dustStormState = next == 1;
+        if (next == 0)
+            vrClient.cl.setDustClean(0);
+    }
+
+    private void UpdateNpcs()
+    {
+        string next = vrClient.cl.getNPCMat();
+        if (next == npcMaterial)
+            return;
+        npcMaterial = next;
+
+        int count = Mathf.Min(NPCList.Count, next.Length);
+        for (int i = 0; i < count; i++)
         {
-            if (playermat[0] == 0)
+            switch (next[i])
             {
-                changePlayerMat = false;
-            }
-            else
-            {
-                changePlayerMat = true;
-            }
-        }
-
-        if (dustStorm[0] != dustStorm[1])
-        {
-            if (dustStorm[0] == 1) // 모바일 플레이어가 폭풍을 일으킴
-            {
-                dustStormState = true;
-            }
-            else
-            {
-                dustStormState = false;
-                if (dustStorm[0] == 0)
-                    vrClient.cl.setDustClean(0);
+                case '0':
+                    alertHandlers[i].PatrolState();
+                    break;
+                case '1' when !stunned[i]:
+                    stunned[i] = true;
+                    stunHandlers[i].StunState();
+                    break;
+                case '2':
+                    alertHandlers[i].AlertState();
+                    break;
             }
         }
-        
-        Debug.Log("Dokkaeibi Life: " + life);
-        if (npcmat[0] != npcmat[1])
-        {
-            if (n_detail[0] != '0') // 1번 npc
-            {
-                if (n_detail[0] == '1' && firstStunOne==false) // 기절
-                {
-                    NPCList[0].GetComponent<NPCStunHandler>().StunState();
-                    firstStunOne = true;
-                }
-                if (n_detail[0] == '2') // 경고(파란색)
-                {
-                    NPCList[0].GetComponent<NPCAlertHandler>().AlertState();
-                }
-            }
-            else if (n_detail[0] == '0')
-            {
-                NPCList[0].GetComponent<NPCAlertHandler>().PatrolState();
-            }
+    }
 
-            if (n_detail[1] != '0') // 2번 npc
-            {
-                if (n_detail[1] == '1'&& firstStunTwo==false) // 기절
-                {
-                    NPCList[1].GetComponent<NPCStunHandler>().StunState();
-                    firstStunTwo = true;
-                }
-                if (n_detail[1] == '2') // 경고(파란색)
-                {
-                    NPCList[1].GetComponent<NPCAlertHandler>().AlertState();
-                }
-            }
-            else if (n_detail[1] == '0')
-            {
-                NPCList[1].GetComponent<NPCAlertHandler>().PatrolState();
-            }
-
-            if (n_detail[2] != '0') // 3번 npc
-            {
-
-                if (n_detail[2] == '1'&&firstStunThree == false) // 기절
-                 {
-                    firstStunThree = true;
-                    NPCList[2].GetComponent<NPCStunHandler>().StunState();
-                }
-                if (n_detail[2] == '2') // 경고(파란색)
-                {
-               
-                    NPCList[2].GetComponent<NPCAlertHandler>().AlertState();
-                }
-            }
-            else if (n_detail[2] == '0')
-            {
-                NPCList[2].GetComponent<NPCAlertHandler>().PatrolState();
-            }
-
-            if (n_detail[3] != '0') // 4번 npc
-            {
-
-                if (n_detail[3] == '1' && firstStunFour == false) // 기절
-                {
-                    firstStunFour = true;
-                    NPCList[3].GetComponent<NPCStunHandler>().StunState();
-                }
-                if (n_detail[3] == '2') // 경고(파란색)
-                {
-               
-                    NPCList[3].GetComponent<NPCAlertHandler>().AlertState();
-                }
-            }
-            else if (n_detail[3] == '0')
-            {
-                NPCList[3].GetComponent<NPCAlertHandler>().PatrolState();
-            }
-
-            if (n_detail[4] != '0') // 5번 npc
-            {
-              
-                if (n_detail[4] == '1'&& firstStunFive==false) // 기절
-                {
-                    firstStunFive = true;
-                    NPCList[4].GetComponent<NPCStunHandler>().StunState();
-                }
-                if (n_detail[4] == '2') // 경고(파란색)
-                {
-                   
-                    NPCList[4].GetComponent<NPCAlertHandler>().AlertState();
-                }
-            }
-            else if (n_detail[4] == '0')
-            {
-                NPCList[4].GetComponent<NPCAlertHandler>().PatrolState();
-            }
-
-        }
-    }
-    public int GetPropState()
-    {
-        return prop;
-    }
-    public int NPCStunState()
-    {
-        return npcStunState;
-    }
-    public int CurseDetection()
-    {
-        int houseToCurse= -1;
-        if (curse[0] != curse[1])
-        {
-            
-            if (c_detail[0] == '1') // 1번 건물 저주됨
-            {
-                houseToCurse = 0;
-            }
-            else if (c_detail[1] == '1') // 2번 건물 저주됨
-            {
-                houseToCurse = 1;
-            }
-            else if (c_detail[2] == '1') // 2번 건물 저주됨
-            {
-                houseToCurse = 2;
-            }
-            else if (c_detail[3] == '1') // 2번 건물 저주됨
-            {
-                houseToCurse = 3;
-            }
-        }
-        return houseToCurse;
-    }
-    public bool DustStormInteraction()
-    {
-        return dustStormState;
-    }
-    public bool GhostBeingSeen()
-    {
-       
-        return changePlayerMat;
-    }
-    public bool GameWin()
-    {
-        return gameWin;
-    }
-    public bool GameLose()
-    {
-        return gameLose;
-    }
+    public int GetPropState() => prop;
+    public bool DustStormInteraction() => dustStormState;
+    public bool GhostBeingSeen() => changePlayerMat;
+    public bool GameWin() => gameWin;
+    public bool GameLose() => gameLose;
 }

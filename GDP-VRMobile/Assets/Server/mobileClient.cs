@@ -1,260 +1,158 @@
-using System.Collections;
-using System.Collections.Generic;
+using SeungeeKkaebi.Network;
 using UnityEngine;
 
-public class mobileClient : MonoBehaviour{
+/// <summary>Mobile side of the match: sends the mobile player and the NPCs and mirrors the VR player.</summary>
+[DefaultExecutionOrder(-500)]
+public class mobileClient : MonoBehaviour
+{
+    private const float PoseInterval = 1f / 30f;
+
     public static mobileClient cl;
 
-    //Mobile -> VR
+    [Header("Mobile to VR")]
     public GameObject player;
-    private Vector3 playerPos;
-    private Vector3 playerRot;
-    private int playerMat=0, prop=0, life=2, dustStorm=0, startNPCMove=-1;
-    private string curse="0000", NPCMat="00000";
     public GameObject[] NPCs = new GameObject[5];
 
+    [Header("VR to mobile")]
+    public GameObject lHand;
+    public GameObject rHand;
+    public GameObject flare;
+    public GameObject bat;
 
-    //VR -> Mobile
-    private int bulletCol=0, catchMobile=0, dustClean=0, isFlare=0;  //boolean
-    private int vrPos=0;  //0~3
-    public GameObject lHand, rHand, flare, bat;
-    private Vector3 lPos, rPos, flarePos;  //positions (x,y,z)
-    private Vector3 rHandRot;
-    private Vector3 batPos, batRot;
-    private int batEnabled;
+    private readonly PacketWriter writer = new PacketWriter();
+    private readonly StateSync<MobileState> outgoing = new StateSync<MobileState>();
+    private readonly StateSync<VrState> incoming = new StateSync<VrState>();
+    private MobileState local = new MobileState { Life = 2, NpcMove = -1, Curse = "0000", NpcMaterial = "00000" };
+    private VrState remote;
+    private SmoothedPose leftHand;
+    private SmoothedPose rightHand;
+    private SmoothedPose batPose;
+    private byte? remoteId;
+    private float nextPose;
     private float time;
 
-
-    // Start is called before the first frame update
-    void Start(){
-        if(cl && cl != this)
+    private void Awake()
+    {
+        if (cl && cl != this)
+        {
             Destroy(this);
-        else
-            cl = this;
-
-        lPos = new Vector3(0,0,0);
-        rPos = new Vector3(0,0,0);
-        flarePos = new Vector3(0,0,0);
+            return;
+        }
+        cl = this;
     }
 
-    // Update is called once per frame
-    void Update(){
-        sendMessage();
-        decodeMsg();
+    private void OnEnable()
+    {
+        GameNetwork.Instance.DataReceived += OnData;
+        GameNetwork.Instance.PlayerLeft += OnPlayerLeft;
     }
 
-    public void sendMessage(){
-        string coord = formatCoord(player);
-        playerRot = player.GetComponent<Transform>().eulerAngles;
-        string rot = playerRot.x.ToString() + "/" + playerRot.y.ToString() + "/" + playerRot.z.ToString();
-
-        string NPCMovement = formatNPCMovement();
-        
-        //Formating
-        string message = coord + "/" + rot + "/" + playerMat.ToString() + "/" + prop.ToString() + "/" + life.ToString() + "/" + dustStorm.ToString() + "/" + curse + "/" + startNPCMove.ToString() + "/" + NPCMat + "/" + NPCMovement;
-
-        client.tcp.sendMsg(message);
+    private void OnDisable()
+    {
+        GameNetwork.Instance.DataReceived -= OnData;
+        GameNetwork.Instance.PlayerLeft -= OnPlayerLeft;
     }
 
+    private void Update()
+    {
+        if (incoming.TryTakeNext(out VrState next))
+            remote = next;
 
-    public void decodeMsg(){
-        string[][] msg = client.tcp.receiveMsg();
+        leftHand.Advance(Time.deltaTime);
+        rightHand.Advance(Time.deltaTime);
+        batPose.Advance(Time.deltaTime);
+        if (leftHand.HasValue)
+            lHand.transform.position = leftHand.Position;
+        if (rightHand.HasValue)
+            rHand.transform.position = rightHand.Position;
+    }
 
-        for(int i = 0; i < msg.Length; i++){
-            if(msg[i].Length != 26)
-                continue;
+    private void LateUpdate()
+    {
+        if (outgoing.ShouldSend(local, Time.unscaledTime))
+        {
+            local.Write(writer.Reset());
+            GameNetwork.Instance.Send(GameMessage.MobileState, writer, true);
+        }
 
-            lPos = new Vector3(float.Parse(msg[i][1]), float.Parse(msg[i][2]), float.Parse(msg[i][3]));
-            rPos = new Vector3(float.Parse(msg[i][4]), float.Parse(msg[i][5]), float.Parse(msg[i][6]));
-            flarePos = new Vector3(float.Parse(msg[i][7]), float.Parse(msg[i][8]), float.Parse(msg[i][9]));
+        if (Time.unscaledTime < nextPose)
+            return;
+        nextPose = Time.unscaledTime + PoseInterval;
+        WritePose(writer.Reset(), player.transform);
+        writer.Byte((byte)NPCs.Length);
+        foreach (GameObject npc in NPCs)
+            WritePose(writer, npc.transform);
+        GameNetwork.Instance.Send(GameMessage.MobilePose, writer, false);
+    }
 
-            lHand.GetComponent<Transform>().position = lPos;
-            rHand.GetComponent<Transform>().position = rPos;
+    private static void WritePose(PacketWriter w, Transform source)
+    {
+        w.Vector3(source.position);
+        w.Quaternion(source.rotation);
+    }
 
-            setBulletCollision(int.Parse(msg[i][10]));
-            setCatchEvent(int.Parse(msg[i][11]));
-            setDustClean(int.Parse(msg[i][12]));
-            setIsFlare(int.Parse(msg[i][13]));
-            setVRPos(int.Parse(msg[i][14]));
+    private void OnData(PlayerInfo sender, byte message, PacketReader payload)
+    {
+        // One VR player for now. With more, keep one remote state per sender id.
+        if (sender.Role != PlayerRole.VR || (remoteId.HasValue && remoteId != sender.Id))
+            return;
+        remoteId = sender.Id;
 
-            rHandRot = new Vector3(float.Parse(msg[i][15]), float.Parse(msg[i][16]), float.Parse(msg[i][17]));
-            batPos = new Vector3(float.Parse(msg[i][18]), float.Parse(msg[i][19]), float.Parse(msg[i][20]));
-            batRot = new Vector3(float.Parse(msg[i][21]), float.Parse(msg[i][22]), float.Parse(msg[i][23]));
-
-            batEnabled = int.Parse(msg[i][24]);
-            time = float.Parse(msg[i][25]);
+        switch ((GameMessage)message)
+        {
+            case GameMessage.VrState:
+                VrState state = VrState.Read(ref payload);
+                if (state.VrPosition >= 0 && state.VrPosition < 4)
+                    incoming.Receive(state);
+                break;
+            case GameMessage.VrPose:
+                VrPose pose = VrPose.Read(ref payload);
+                leftHand.SetTarget(pose.LeftHandPosition, Quaternion.identity);
+                rightHand.SetTarget(pose.RightHandPosition, pose.RightHandRotation);
+                batPose.SetTarget(pose.BatPosition, pose.BatRotation);
+                time = pose.Time;
+                break;
         }
     }
 
-    public string formatNPCMovement(){
-        string res = "";
-
-        for(int i=0; i < NPCs.Length; i++){
-            Vector3 npcPos = NPCs[i].GetComponent<Transform>().position;
-            string pos = npcPos.x.ToString() + "/" + npcPos.y.ToString() + "/" + npcPos.z.ToString();
-
-            Vector3 npcRot = NPCs[i].GetComponent<Transform>().eulerAngles;
-            string rot = npcRot.x.ToString() + "/" + npcRot.y.ToString() + "/" + npcRot.z.ToString();
-
-            if(i == NPCs.Length -1)
-                res += pos + "/" + rot;
-            else
-                res += pos + "/" + rot + "/";
-        }
-
-        return res;
-    }
-
-    public float getTime()
+    private void OnPlayerLeft(PlayerInfo left)
     {
-        return time;
+        if (remoteId != left.Id)
+            return;
+        remoteId = null;
+        incoming.Reset();
     }
 
-    public void setTime(float time)
-    {
-        this.time = time;
-    }
+    public float getTime() => time;
+    public void setTime(float value) => time = value;
 
-    public int getBatEnabled()
-    {
-        return batEnabled;
-    }
+    // Written by the mobile player.
+    public string getNPCMat() => local.NpcMaterial;
+    public void setNPCMat(string value) => local.NpcMaterial = value;
+    public string getCurse() => local.Curse;
+    public void setCurse(string value) => local.Curse = value;
+    public int getstartNPCMove() => local.NpcMove;
+    public void setstartNPCMove(int value) => local.NpcMove = value;
+    public int getDustStrom() => local.DustStorm;
+    public void setDustStrom(int value) => local.DustStorm = value;
+    public int getLife() => local.Life;
+    public void setLife(int value) => local.Life = value;
+    public int getProp() => local.Prop;
+    public void setProp(int value) => local.Prop = value;
+    public int getPlayerMat() => local.PlayerMaterial;
+    public void setPlayerMat(int value) => local.PlayerMaterial = value;
 
-    public void setBatEnabled(int status)
-    {
-        batEnabled = status;
-    }
-
-    public Vector3 getBatPos()
-    {
-        return batPos;
-    }
-
-    public Vector3 getBatRot()
-    {
-        return batRot;
-    }
-
-
-    public string getNPCMat(){
-        return NPCMat;
-    }
-
-    public void setNPCMat(string NPCMat){
-        this.NPCMat = NPCMat;
-    }
-
-    public string getCurse(){
-        return curse;
-    }
-
-    public void setCurse(string curse){
-        this.curse = curse;
-    }
-
-    public int getstartNPCMove(){
-        return startNPCMove;
-    }
-
-    public void setstartNPCMove(int startNPCMove){
-        this.startNPCMove = startNPCMove;
-    }
-
-    public int getDustStrom(){
-        return dustStorm;
-    }
-
-    public void setDustStrom(int storm){
-        this.dustStorm = storm;
-    }
-
-    public int getLife(){
-        return life;
-    }
-
-    public void setLife(int life){
-        this.life = life;
-    }
-
-    public int getProp(){
-        return prop;
-    }
-
-    public void setProp(int prop){
-        this.prop = prop;
-    }
-
-    public int getPlayerMat(){
-        return playerMat;
-    }
-
-    public void setPlayerMat(int mat){
-        this.playerMat = mat;
-    }
-
-
-
-
-
-    public Vector3 getRHandRotation(){
-        return rHandRot;
-    }
-
-
-    public Vector3 getLHand(){
-        return lPos;
-    }
-
-    public Vector3 getRHand(){
-        return rPos;
-    }
-
-    public Vector3 getFlare(){
-        return flarePos;
-    }
-
-    public void setVRPos(int vrPos){
-        this.vrPos = vrPos;
-    }
-
-    public int getVRPos(){
-        return vrPos;
-    }
-
-    public void setIsFlare(int isFlare){
-        this.isFlare = isFlare;
-    }
-
-    public int getIsFlare(){
-        return isFlare;
-    }
-
-    public void setDustClean(int dustClean){
-        this.dustClean = dustClean;
-    }
-
-    public int getDustClean(){
-        return dustClean;
-    } 
-
-    public void setCatchEvent(int catchEvent){
-        this.catchMobile = catchEvent;
-    }
-
-    public int getCatchEvent(){
-        return catchMobile;
-    } 
-
-    public void setBulletCollision(int collision){
-        this.bulletCol = collision;
-    }
-
-    public int getBulletCollision(){
-        return bulletCol;
-    }
-
-    private string formatCoord(GameObject obj){
-        Vector3 pos = obj.GetComponent<Transform>().position;
-        return pos.x.ToString() + "/" + pos.y.ToString() + "/" + pos.z.ToString();
-    }
+    // Written by the VR player.
+    public int getBatEnabled() => remote.BatEnabled;
+    public Vector3 getBatPos() => batPose.Position;
+    public Vector3 getBatRot() => batPose.HasValue ? batPose.Rotation.eulerAngles : Vector3.zero;
+    public Vector3 getRHandRotation() => rightHand.HasValue ? rightHand.Rotation.eulerAngles : Vector3.zero;
+    public Vector3 getLHand() => leftHand.Position;
+    public Vector3 getRHand() => rightHand.Position;
+    public Vector3 getFlare() => remote.FlareVector;
+    public int getVRPos() => remote.VrPosition;
+    public int getIsFlare() => remote.Flare;
+    public int getDustClean() => remote.DustClean;
+    public int getCatchEvent() => remote.CatchEvent;
+    public int getBulletCollision() => remote.BulletCollision;
 }

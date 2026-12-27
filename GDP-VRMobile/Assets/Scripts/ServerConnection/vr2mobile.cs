@@ -46,6 +46,14 @@ public class vr2mobile : MonoBehaviour
 
     private AudioSource slowAudio;
 
+    void Awake()
+    {
+        if (vm && vm != this)
+            Destroy(this);
+        else
+            vm = this;
+    }
+
     // Start is called before the first frame update
     void Start()
     {
@@ -73,11 +81,6 @@ public class vr2mobile : MonoBehaviour
         Jangseung[vrPos[0]].SetActive(true);
 
         slowAudio = GetComponent<AudioSource>();
-
-        if (vm && vm != this)
-            Destroy(this);
-        else
-            vm = this;
     }
 
     // Update is called once per frame
@@ -96,8 +99,6 @@ public class vr2mobile : MonoBehaviour
         lHand = mobileClient.cl.getLHand();
         rHand = mobileClient.cl.getRHand();
         flarePos = mobileClient.cl.getFlare();
-        c_detail = mobileClient.cl.getCurse().ToCharArray();
-        n_detail = mobileClient.cl.getNPCMat().ToCharArray();
         batEnable = mobileClient.cl.getBatEnabled();
         playermat[1] = playermat[0];
         playermat[0] = mobileClient.cl.getPlayerMat();

@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEditor;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -10,7 +9,11 @@ public class Raycast : MonoBehaviour
 {
     public static Raycast rc;
 
-    RaycastHit hit;
+    // How far away, and how far to the side, something may be to turn into it.
+    private const float PropReach = 4.5f;
+    private const float PropAngle = 60f;
+    private readonly Collider[] nearby = new Collider[128];
+
     Vector3 height = new Vector3(0, 0.2f, 0);
     bool n_reset = false;
     Behaviour n_halo = null;
@@ -38,7 +41,6 @@ public class Raycast : MonoBehaviour
     string mesh_name;
     int mesh_num;
     bool prop_cool = false;
-    bool dust_cool = false;
     public bool sturnable = false;
     public GameObject npc = null;
 
@@ -47,6 +49,12 @@ public class Raycast : MonoBehaviour
 
     public AudioClip hideOnProp, cancelHideOnProp;
     private AudioSource propAudio;
+    private progressLiquid curseLiquid;
+
+    /// <summary>True while pressing the interaction button would do something.</summary>
+    public bool CanInteract { get; private set; }
+    /// <summary>True while a dust storm can be started.</summary>
+    public bool DustReady => mobileClient.cl.getDustStrom() == 0 && !RadialProgress_dust.rp.isProgress();
 
     // Start is called before the first frame update
     void Start()
@@ -63,7 +71,8 @@ public class Raycast : MonoBehaviour
         propAudio = GetComponent<AudioSource>();
 
         distance = Vector3.Distance(gameObject.transform.position, final.transform.position);
-        curse_gauge = curse_bar.GetComponent<progressLiquid>().getLevel();
+        curseLiquid = curse_bar.GetComponent<progressLiquid>();
+        curse_gauge = curseLiquid.getLevel();
     }
 
     // Update is called once per frame
@@ -72,15 +81,13 @@ public class Raycast : MonoBehaviour
         if (curse_gauge >= 99)
             tree_animation.SetActive(true);
         //Debug.Log("sturnable : " + sturnable);
-        if (npc != null)
-            //Debug.Log("sturnable npc : " + npc.name);
         if (Input.GetKeyDown("o"))
         {
-            mobileClient.cl.setPlayerMat(1);
+            KkaebiReveal.Show(this);
         }
         if (Input.GetKeyDown("p"))
         {
-            mobileClient.cl.setPlayerMat(0);
+            KkaebiReveal.Hide(this);
         }
 
         Dance();
@@ -92,11 +99,13 @@ public class Raycast : MonoBehaviour
     public void Dance()
     {
         distance = Vector3.Distance(gameObject.transform.position, final.transform.position);
-        curse_gauge = curse_bar.GetComponent<progressLiquid>().getLevel();
+        curse_gauge = curseLiquid.getLevel();
         prop_cool = RadialProgress_Mobile.rp.isProgress();
+        CanInteract = false;
         if (!proped)
         {
-            if (Physics.Raycast(gameObject.transform.position + height, gameObject.transform.forward, out hit, 1000))
+            Collider prop = FindProp();
+            if (prop != null || sturnable || is_cursing || distance <= 3)
             {
                 Debug.DrawRay(gameObject.transform.position + height, gameObject.transform.forward * 1000, Color.red);
                 if (distance <= 3)
@@ -121,7 +130,7 @@ public class Raycast : MonoBehaviour
                     slider.value = ((curse_time + curse_gauge)*100)/105;
                     if (curse_time + curse_gauge >= 105)
                     {
-                        curse_bar.GetComponent<progressLiquid>().setLevel(105);
+                        curseLiquid.setLevel(105);
                     }
 
                 }
@@ -157,50 +166,13 @@ public class Raycast : MonoBehaviour
                     n_halo = (Behaviour)npc.GetComponent("Halo");
                     n_halo.enabled = true;
                     n_reset = true;
+                    CanInteract = true;
                     if (Input.GetKey("q") || isBtnDown)
                     {
                         pa.sturning = true;
                     }
                 }
-                /*else if (hit.collider.tag == "NPC") // npc ����
-                {
-                    if (slider.gameObject.activeSelf)
-                        slider.gameObject.SetActive(false);
-                    curse_time = 0;
-
-                    if (pa != null)
-                        pa.sturning = false;
-
-                    if (n_halo != null)
-                    {
-                        n_halo.enabled = false;
-                        n_reset = false;
-                    }
-
-                    if (p_reset)
-                    {
-                        p_halo.enabled = false;
-                        p_reset = false;
-                    }
-                    //Debug.Log(hit.collider.name + " : " + hit.distance);
-                    if (hit.distance <= 3.0f)
-                    {
-                        Debug.DrawRay(gameObject.transform.position + height, gameObject.transform.forward * 1000, Color.yellow);
-                        pa = hit.collider.gameObject.GetComponent<PlayerAlart>();
-                        slider.gameObject.SetActive(true);
-                        slider.value = pa.sturn_time / 0.8f * 100;
-                        n_halo = (Behaviour)hit.transform.gameObject.GetComponent("Halo");
-                        n_halo.enabled = true;
-                        n_reset = true;
-                        if (Input.GetKey("q") || isBtnDown)
-                        {
-                            Debug.DrawRay(gameObject.transform.position + height, gameObject.transform.forward * 1000, Color.blue);
-                            pa.sturning = true;
-                        }
-                    }
-                    return;
-                }*/
-                else if (hit.collider.tag == "Prop")
+                else if (prop != null)
                 {
                     if (slider.gameObject.activeSelf)
                         slider.gameObject.SetActive(false);
@@ -218,13 +190,12 @@ public class Raycast : MonoBehaviour
                         if (pa != null)
                             pa.sturning = false;
                     }
-                    if (hit.distance <= 3.0f)
                     {
-                        Debug.DrawRay(gameObject.transform.position + height, gameObject.transform.forward * 1000, Color.yellow);
-                        p_halo = (Behaviour)hit.transform.gameObject.GetComponent("Halo");
+                        p_halo = (Behaviour)prop.GetComponent("Halo");
                         p_halo.enabled = true;
                         p_reset = true;
-                        mesh_name = hit.collider.GetComponent<MeshFilter>().mesh.name;
+                        mesh_name = PropName(prop);
+                        CanInteract = !prop_cool;
 
                         // prop ����
                         if ((Input.GetKeyDown("q") || isBtnDown) && !prop_cool)
@@ -262,7 +233,7 @@ public class Raycast : MonoBehaviour
                             mobileClient.cl.setProp(mesh_num);
 
                             // Debug.Log("mesh_name : " + mesh_num);
-                            ChangeModelAttempt(hit.collider.gameObject);
+                            ChangeModelAttempt(prop.gameObject);
                             proped = true;
                         }
                     }
@@ -292,6 +263,17 @@ public class Raycast : MonoBehaviour
             {
                 if (slider.gameObject.activeSelf)
                     slider.gameObject.SetActive(false);
+                curse_time = 0;
+                if (n_reset)
+                {
+                    n_halo.enabled = false;
+                    n_reset = false;
+                }
+                if (p_reset)
+                {
+                    p_halo.enabled = false;
+                    p_reset = false;
+                }
                 if (curse != null)
                     curse.cursing = false;
                 if (pa != null)
@@ -318,6 +300,7 @@ public class Raycast : MonoBehaviour
             }
 
             prop_back_cool += Time.deltaTime;
+            CanInteract = prop_back_cool >= 3f;
 
             if (Input.GetKeyDown("q") || isBtnDown)
             {
@@ -339,15 +322,54 @@ public class Raycast : MonoBehaviour
 
     }
 
+    /// <summary>The prop straight ahead, or else the one closest to that direction with nothing in between.</summary>
+    private Collider FindProp()
+    {
+        Vector3 eye = transform.position + height;
+        // Triggers are ignored: the box in front of Kkaebi that finds villagers would hide every prop behind it.
+        if (Physics.Raycast(eye, transform.forward, out RaycastHit ahead, PropReach, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore) && ahead.collider.CompareTag("Prop"))
+            return ahead.collider;
+
+        Collider best = null;
+        float bestAngle = PropAngle;
+        int count = Physics.OverlapSphereNonAlloc(eye, PropReach, nearby, Physics.DefaultRaycastLayers,
+            QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            if (!nearby[i].CompareTag("Prop"))
+                continue;
+            Vector3 center = nearby[i].bounds.center;
+            Vector3 direction = center - eye;
+            direction.y = 0f;
+            float angle = Vector3.Angle(transform.forward, direction);
+            if (angle >= bestAngle)
+                continue;
+            if (Physics.Linecast(eye, center, out RaycastHit between, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore) && !between.collider.CompareTag("Prop"))
+                continue;
+            best = nearby[i];
+            bestAngle = angle;
+        }
+        return best;
+    }
+
+    // sharedMesh, because MeshFilter.mesh would create a copy of the mesh
+    private static string PropName(Collider prop)
+    {
+        string meshName = prop.GetComponent<MeshFilter>().sharedMesh.name;
+        return meshName.EndsWith(" Instance") ? meshName : meshName + " Instance";
+    }
+
     public void ChangeModelAttempt(GameObject prop)
     {
         GameObject gameObjectHit;
         playerPropMesh.gameObject.SetActive(true);
         //Debug.Log("Raycast hit Prop");
         gameObjectHit = prop;
-        playerPropMesh.mesh = gameObjectHit.GetComponent<MeshFilter>().mesh;
+        playerPropMesh.sharedMesh = gameObjectHit.GetComponent<MeshFilter>().sharedMesh;
         Renderer hitPropMat = gameObjectHit.GetComponent<Renderer>();
-        playerPropRenderer.material = hitPropMat.material;
+        playerPropRenderer.sharedMaterial = hitPropMat.sharedMaterial;
 
         playerMesh.gameObject.SetActive(false);
         swapToProp = true;
@@ -362,20 +384,20 @@ public class Raycast : MonoBehaviour
 
     public void dust_storm()
     {
-        dust_cool = RadialProgress_dust.rp.isProgress();
+        // The dust button, or shaking the phone.
+        bool wanted = Input.GetKeyDown("e") | isDust | Accelerometer.acc.isShaked();
+        isDust = false;
 
-        if ((Input.GetKeyDown("e") || Accelerometer.acc.isShaked()) && !dust_cool)
+        if (wanted && DustReady)
         {
             Vibration.Vibrate(300);
             // Debug.Log("dust on");
             mobileClient.cl.setDustStrom(1);
-            Debug.Log(mobileClient.cl.getDustStrom());
         }
         else if (Input.GetKeyDown("r"))
         {
             // Debug.Log("dust off");
             mobileClient.cl.setDustStrom(0);
-            Debug.Log(mobileClient.cl.getDustStrom());
         }
     }
 

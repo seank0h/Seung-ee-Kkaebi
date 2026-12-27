@@ -1,19 +1,20 @@
-using System.Collections;
-using System.Collections.Generic;
+using SeungeeKkaebi.Network;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
+using UnityEngine.UI;
 
 public class MainMenuController : MonoBehaviour
 {
-    [Header("Common Main Menu Object")]
-    public string serialNumber;
-    public Text serialNumberTextUser;
     public static MainMenuController mc;
-    //VR Main Menu Objects
+
+    [Header("Common Main Menu Object")]
+    public Text serialNumberTextUser;
+
     [Header("VR Main Menu Objects")]
     public GameObject playTag;
-    public GameObject exitTag;
+    [FormerlySerializedAs("exitTag")]
+    public GameObject languageTag;
     public GameObject instructionTag;
     public GameObject enterGameTag;
     public GameObject incrementTag;
@@ -24,106 +25,143 @@ public class MainMenuController : MonoBehaviour
     public GameObject instructionPanel;
     public GameObject mobilePanel;
     public bool instructionPanelStatus;
-    int serialNumberInt;
-  
-    // Start is called before the first frame update
+
+    private InputField codeInput;
+    private bool isJoining;
+
+    // Long enough to read that the other player has joined.
+    private const float AutoStartDelay = 1.5f;
+
     private void Awake()
     {
         if (mc && mc != this)
+        {
             Destroy(this);
-        else
-            mc = this;
-        DontDestroyOnLoad(this.gameObject);
-
-        serialNumber = "CHIPlay00";
-
-    }
-    void Start()
-    {
+            return;
+        }
+        mc = this;
         instructionPanelStatus = false;
+
+        codeInput = serialNumberTextUser.GetComponentInParent<InputField>(true);
+        if (codeInput != null)
+        {
+            codeInput.contentType = InputField.ContentType.IntegerNumber;
+            codeInput.characterLimit = RoomCode.Length;
+        }
     }
 
-    // Update is called once per frame
-    void Update()
-    {
+    // Kept, because asking for the instance while the game closes would create a new one.
+    private GameNetwork network;
 
-    }
-    public void OpenSerialInputPanelMobile()
+    private void OnEnable()
     {
-        mobilePanel.SetActive(true);
+        network = GameNetwork.Instance;
+        network.StatusChanged += OnNetworkStatusChanged;
     }
-    public void LoadGameMobile()
-    {
-       
-        SceneManager.LoadScene("Greybox_mobile");
-    }
+
+    private void OnDisable() => network.StatusChanged -= OnNetworkStatusChanged;
+
+    // ---- VR ----
+
+    /// <summary>Play: starts the server on this computer and shows the code the mobile player has to enter.</summary>
     public void SetUpGameVR()
     {
         playTag.SetActive(false);
-        exitTag.SetActive(false);
+        languageTag.SetActive(false);
         instructionTag.SetActive(false);
+        // The code is generated now, so there is nothing to count up or down.
+        incrementTag.SetActive(false);
+        decrementTag.SetActive(false);
+
+        string code = GameNetwork.Instance.HostRoom();
+        serialNumberTextUser.text = GameNetwork.Instance.Status == NetworkStatus.Failed ? "Error" : code;
         serialNumberText.gameObject.SetActive(true);
-        incrementTag.SetActive(true);
-        decrementTag.SetActive(true);
+        serialNumberTextUser.gameObject.SetActive(true);
         enterGameTag.SetActive(true);
+        OnNetworkStatusChanged();
     }
-    public void InputSerialNumber()
+
+    /// <summary>While the text is open its tag turns into the back button and the other tags are hidden.</summary>
+    public void ToggleInstructionsVR(AboutPages about)
     {
-        serialNumberTextUser.text = "CHIPlay" + string.Format("{0:00}", serialNumberInt);
-        serialNumber = serialNumberTextUser.text;
-        Debug.Log(serialNumberTextUser.text);
-       
+        bool open = !about.gameObject.activeSelf;
+        if (open)
+            about.Open();
+        else
+            about.Close();
+        playTag.SetActive(!open);
+        languageTag.SetActive(!open);
+        var label = instructionTag.GetComponentInChildren<LocalizedText>(true);
+        if (open)
+            label.Set("Back", "뒤로가기");
+        else
+            label.Set("About", "게임 소개");
     }
-    public void InputSerialNumberMobile()
+
+    public void LoadGameVR() => SceneManager.LoadScene("GreyboxV3");
+
+    // ---- Mobile ----
+
+    public void OpenSerialInputPanelMobile() => mobilePanel.SetActive(true);
+    public void ActiveMobileSerialNumberInput() => mobilePanel.SetActive(true);
+
+    /// <summary>Called when editing ends. Joining waits for the start button.</summary>
+    public void InputSerialNumberMobile() { }
+
+    /// <summary>Closes the open panel and stops looking for a room.</summary>
+    public void BackToHome()
     {
-        serialNumber = serialNumberTextUser.text;
+        if (mobilePanel.activeSelf)
+        {
+            isJoining = false;
+            GameNetwork.Instance.Leave();
+            mobilePanel.SetActive(false);
+        }
+        if (instructionPanelStatus)
+            InstructionPanelActivation();
     }
+
+    public void LoadGameMobile()
+    {
+        NetworkStatus status = GameNetwork.Instance.Status;
+        if (status == NetworkStatus.Searching || status == NetworkStatus.Connecting)
+            return;
+        isJoining = true;
+        GameNetwork.Instance.JoinRoom(codeInput != null ? codeInput.text : serialNumberTextUser.text);
+    }
+
+    // ---- Shared ----
+
     public void InstructionPanelActivation()
     {
-        if (instructionPanelStatus==false)
-        {
-            instructionPanelStatus = true;
-        }
-        else
-            instructionPanelStatus = false;
-
+        instructionPanelStatus = !instructionPanelStatus;
         instructionPanel.SetActive(instructionPanelStatus);
     }
-    public void ActiveMobileSerialNumberInput()
+
+    public void QuitGame() => Application.Quit();
+
+    private void OnNetworkStatusChanged()
     {
-        mobilePanel.SetActive(true);
-    }
-    public void  LoadGameVR()
-    {
-        //clientEntity.setPortNumber("SIGGRAPH"+serialNumber);
-        Debug.Log("CHIPlay" + serialNumber);
-        SceneManager.LoadScene("GreyboxV3");
-    }
-    public void QuitGame()
-    {
-        Application.Quit();
-    }
-    public void ChangeSerialNumber(bool increment)
-    {
-        Debug.Log("incrementing number");
-        if(increment)
+        bool connected = GameNetwork.Instance.Status == NetworkStatus.Connected;
+        if (serialNumberText != null)
         {
-            if(serialNumberInt!=15)
-            {
-                serialNumberInt += 1;
-            }
-           
+            var label = serialNumberText.GetComponent<LocalizedText>();
+            if (connected)
+                label.Set("Player Ready:", "상대 접속 완료:");
+            else
+                label.Set("Room Code:", "방 번호:");
         }
-        else
+        // Only the VR menu has this tag. The match starts there by itself once the phone has joined.
+        if (playTag != null)
         {
-            if(serialNumberInt !=0)
-            {
-                serialNumberInt -= 1;
-            }
-          
+            CancelInvoke(nameof(LoadGameVR));
+            if (connected)
+                Invoke(nameof(LoadGameVR), AutoStartDelay);
         }
-        InputSerialNumber();
+        if (isJoining && connected)
+        {
+            isJoining = false;
+            SceneManager.LoadScene("Greybox_mobile");
+        }
     }
-    //Only for VR
-   
 }

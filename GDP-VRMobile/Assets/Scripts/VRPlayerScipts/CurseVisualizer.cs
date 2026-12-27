@@ -1,10 +1,9 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-//using LiquidVolumeFX;
+
+/// <summary>Shows in VR which buildings the mobile player has cursed, and how far the village has fallen.</summary>
 public class CurseVisualizer : MonoBehaviour
 {
-    // Start is called before the first frame update
     public List<GameObject> curseableHouses;
     public GameObject curseEffectSystem;
     public GameObject particleSystemForVillageStatus;
@@ -14,124 +13,48 @@ public class CurseVisualizer : MonoBehaviour
     public GameObject Trail_Four;
     public GameObject particleLights;
     public GameObject treeParticleSystem;
-    public bool curseOne = false;
-    
-    public bool curseTwo = false;
-
-    public bool curseThree = false;
-
-    public bool curseFour = false;
-
     public GameObject gaugeBall;
-    LiquidVolumeFX.LiquidVolume gaugeBallLiquidVolume;
-    private Renderer gaugeBallMaterial;
     public bool villagePranked;
     public bool villageHalfPranked;
-    public float fillSpeed=0.03f;
-    float fillamount;
-    void Start()
+
+    private const float LevelPerCurse = 0.25f;
+
+    private GameObject[] trails;
+    private bool[] cursed;
+    private LiquidVolumeFX.LiquidVolume gauge;
+
+    private void Start()
     {
-        gaugeBallMaterial = gaugeBall.GetComponent<Renderer>();
-        gaugeBallLiquidVolume = gaugeBall.GetComponent<LiquidVolumeFX.LiquidVolume>();
+        trails = new[] { Trail_One, Trail_Two, Trail_Three, Trail_Four };
+        cursed = new bool[trails.Length];
+        gauge = gaugeBall.GetComponent<LiquidVolumeFX.LiquidVolume>();
     }
+
     private void Update()
     {
-      
-        //if (mobile2vr.mobileToVRCl.CurseDetection()!=-1)
-        InstantiateCurseEffect();
-        if(gaugeBallLiquidVolume.level==1)
+        // The curse string always holds every cursed house, so a reconnect cannot make this miss one.
+        string curses = vrClient.cl.getCurse();
+        for (int i = 0; i < cursed.Length; i++)
+        {
+            if (curses[i] == '1' && !cursed[i])
+                Curse(i);
+        }
+    }
+
+    private void Curse(int house)
+    {
+        cursed[house] = true;
+        Instantiate(curseEffectSystem, curseableHouses[house].transform.position, Quaternion.identity);
+        particleSystemForVillageStatus.SetActive(true);
+        particleLights.SetActive(true);
+        trails[house].SetActive(true);
+
+        gauge.level += LevelPerCurse;
+        villageHalfPranked = gauge.level >= 0.5f;
+        if (gauge.level >= 0.99f)
         {
             villagePranked = true;
             treeParticleSystem.SetActive(true);
-        }
-        if(gaugeBallLiquidVolume.level >=0.5f)
-        {
-            villageHalfPranked = true;
-        }
-        if (gaugeBallLiquidVolume.level < fillamount)
-        {
-            gaugeBallLiquidVolume.level += fillSpeed;
-        }
-    }
-    void InstantiateCurseEffect()
-    {
-        if (mobile2vr.mobileToVRCl.startNPC == 0)
-        {
-
-           
-            if (particleSystemForVillageStatus.activeInHierarchy != true)
-            {
-                particleSystemForVillageStatus.SetActive(true);
-                particleLights.SetActive(true);
-             
-            }
-            if(curseOne==false)
-            {
-                 Instantiate(curseEffectSystem, curseableHouses[0].transform.position, Quaternion.identity);
-               
-               
-                fillamount = gaugeBallLiquidVolume.level += 0.25f;
-
-                Trail_One.SetActive(true);
-            curseOne = true;
-            }
-            
-        }
-        else if (mobile2vr.mobileToVRCl.startNPC == 1)
-        {
-
-           
-            if (particleSystemForVillageStatus.activeInHierarchy != true)
-            {
-                particleSystemForVillageStatus.SetActive(true);
-                particleLights.SetActive(true);
-            }
-            if(curseTwo==false)
-            {
-                 Instantiate(curseEffectSystem, curseableHouses[1].transform.position, Quaternion.identity);
-                fillamount = gaugeBallLiquidVolume.level += 0.25f;
-                Trail_Two.SetActive(true);
-            curseTwo = true;
-
-            }
-            
-            
-        }
-        else if (mobile2vr.mobileToVRCl.startNPC == 2)
-        {
-            
-      
-            if (particleSystemForVillageStatus.activeInHierarchy != true)
-            {
-                particleSystemForVillageStatus.SetActive(true);
-                particleLights.SetActive(true);
-            }
-            if(curseThree==false)
-            {
-                      Instantiate(curseEffectSystem, curseableHouses[2].transform.position, Quaternion.identity);
-                fillamount = gaugeBallLiquidVolume.level += 0.25f;
-                Trail_Three.SetActive(true);
-            curseThree = true;
-            }
-            
-        }
-        else if (mobile2vr.mobileToVRCl.startNPC == 3)
-        {
-
-            
-            if (particleSystemForVillageStatus.activeInHierarchy != true)
-            {
-                particleSystemForVillageStatus.SetActive(true);
-                particleLights.SetActive(true);
-            }
-            if(curseFour==false)
-            {
-                Instantiate(curseEffectSystem, curseableHouses[3].transform.position, Quaternion.identity);
-                fillamount = gaugeBallLiquidVolume.level += 0.25f;
-                Trail_Four.SetActive(true);
-                curseFour = true;
-            }
-           
         }
     }
 }

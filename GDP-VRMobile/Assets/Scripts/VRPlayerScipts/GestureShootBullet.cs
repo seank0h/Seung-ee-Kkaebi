@@ -37,7 +37,6 @@ public class GestureShootBullet : MonoBehaviour
         switch (shootMode)
         {
             case ShootMode.Auto:
-                Debug.Log("Shooting in Auto");
                 if (Time.time >= timeToFire && VRDustParticleEffect.VRdpe.effectOn==false){
                     timeToFire = Time.time + 1.0f / 1.0f;
                     Shoot();

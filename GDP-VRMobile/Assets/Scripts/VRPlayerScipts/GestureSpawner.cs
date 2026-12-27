@@ -82,6 +82,7 @@ public class GestureSpawner : MonoBehaviour
         BatDurationRadialProgress.rp.LoadingBar.gameObject.SetActive(false);
         currBat.SetActive(false);
         ifBat = false;
+        batDuration = 7.0f;
         batCooldown = 3.0f;
         beginCooldown = true;
     }
